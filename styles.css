@@ -87,8 +87,10 @@ h1 { margin-bottom: 6px; font: 700 24px var(--display); letter-spacing: -.8px; }
 .trend-pill.increase { background: #fff0ed; color: #b96852; }
 .budget-progress { width: 100%; height: 5px; margin-top: 9px; overflow: hidden; border-radius: 5px; background: #edf1ed; }
 .budget-progress span { display: block; width: 0; height: 100%; border-radius: inherit; background: #63a878; transition: width .35s ease; }
+.budget-progress.over-budget span { background: #d77962; }
 .budget-progress + .summary-foot { justify-content: space-between; margin-top: 7px; }
 #budget-left { color: #6e7c73; font-weight: 600; }
+.budget-edit-button { color: var(--green); font-weight: 600; white-space: nowrap; }
 .muted-dot { width: 5px; height: 5px; border-radius: 50%; background: #c4cdc6; }
 .content-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 15px; margin-top: 16px; }
 .panel { min-width: 0; padding: 18px 19px; }
@@ -124,6 +126,7 @@ h1 { margin-bottom: 6px; font: 700 24px var(--display); letter-spacing: -.8px; }
 .category-legend-item i { width: 7px; height: 7px; flex: none; border-radius: 2px; background: var(--category-color); }
 .category-legend-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category-legend-item strong { margin-left: auto; color: #536158; font-size: 9px; font-weight: 600; }
+.category-legend-item strong small { margin-left: 4px; color: #9aa49d; font-size: 8px; font-weight: 500; }
 .transactions-panel { margin-top: 16px; padding: 18px 19px 4px; }
 .transaction-heading { align-items: center; margin-bottom: 14px; }
 .table-controls { display: flex; align-items: center; gap: 14px; }
@@ -161,6 +164,7 @@ tr:hover .delete-transaction, .delete-transaction:focus-visible { opacity: 1; }
 .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
 .dialog-heading .eyebrow { margin-bottom: 6px; }
 .dialog-heading h2 { margin: 0; font: 700 19px var(--display); letter-spacing: -.5px; }
+.dialog-description { margin: -10px 0 19px; color: #89958d; font-size: 11px; line-height: 1.5; }
 .dialog-close { width: 29px; height: 29px; border: 0; border-radius: 7px; background: #f4f6f4; color: #718077; font-size: 20px; line-height: 1; cursor: pointer; }
 .form-field { display: grid; gap: 7px; margin-bottom: 15px; color: #56645b; font-size: 10px; font-weight: 600; }
 .form-field > input, .form-field > select, .amount-input { width: 100%; height: 40px; padding: 0 11px; border: 1px solid #e6ebe6; border-radius: 7px; outline: none; background: #fff; color: #425047; font-size: 11px; }

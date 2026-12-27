@@ -1,5 +1,6 @@
 const STORAGE_KEY = "spendwise-transactions-v1";
-const MONTHLY_BUDGET = 2400;
+const BUDGET_STORAGE_KEY = "spendwise-monthly-budget-v1";
+const MAX_AMOUNT = 10000000;
 
 const categories = {
   "Food & dining": { color: "#5d9b70", icon: "☕", bg: "#eaf4ec", text: "#538965" },
@@ -11,24 +12,18 @@ const categories = {
   Other: { color: "#a6b5a8", icon: "·", bg: "#eff3ef", text: "#849486" },
 };
 const categoryOrder = Object.keys(categories);
-const seedTransactions = [
-  { id: "seed-1", name: "Sunday brunch", category: "Food & dining", date: offsetDate(-1), amount: 32.5 },
-  { id: "seed-2", name: "Weekly groceries", category: "Shopping", date: offsetDate(-2), amount: 86.24 },
-  { id: "seed-3", name: "Metro card refill", category: "Transport", date: offsetDate(-3), amount: 25 },
-  { id: "seed-4", name: "Electricity bill", category: "Bills & utilities", date: offsetDate(-5), amount: 68.19 },
-  { id: "seed-5", name: "Movie night", category: "Entertainment", date: offsetDate(-6), amount: 28 },
-  { id: "seed-6", name: "Coffee & croissant", category: "Food & dining", date: offsetDate(-7), amount: 12.8 },
-  { id: "seed-7", name: "Pharmacy", category: "Health", date: offsetDate(-9), amount: 18.45 },
-  { id: "seed-8", name: "New book", category: "Shopping", date: offsetDate(-11), amount: 24.99 },
-  { id: "seed-9", name: "Ride share", category: "Transport", date: offsetDate(-13), amount: 16.7 },
-];
-
+const currentMonthKey = getMonthKey(new Date());
 const transactionList = document.querySelector("#transaction-list");
 const emptyState = document.querySelector("#empty-state");
 const dialog = document.querySelector("#expense-dialog");
 const form = document.querySelector("#expense-form");
+const budgetDialog = document.querySelector("#budget-dialog");
+const budgetForm = document.querySelector("#budget-form");
 const toast = document.querySelector("#toast");
 let transactions = loadTransactions();
+let monthlyBudgets = loadBudgets();
+let activeMonthKey = currentMonthKey;
+let monthlyBudget = monthlyBudgets[activeMonthKey] || 0;
 let showAllTransactions = false;
 let toastTimer;
 
@@ -45,10 +40,14 @@ function localDateString(date) {
   return `${year}-${month}-${day}`;
 }
 
+function getMonthKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
 function loadTransactions() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return [...seedTransactions];
+    if (!saved) return [];
     const parsed = JSON.parse(saved);
     if (!Array.isArray(parsed)) throw new Error("Stored transactions are not a list");
     return parsed.filter((item) =>
@@ -62,7 +61,27 @@ function loadTransactions() {
     );
   } catch (error) {
     console.error("Could not load saved expenses:", error);
-    return [...seedTransactions];
+    return [];
+  }
+}
+
+function loadBudgets() {
+  try {
+    const saved = localStorage.getItem(BUDGET_STORAGE_KEY);
+    if (saved === null) return {};
+    const parsed = JSON.parse(saved);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Stored monthly budgets are invalid");
+    }
+    return Object.fromEntries(Object.entries(parsed).filter(([month, budget]) =>
+      /^\d{4}-\d{2}$/.test(month) &&
+      Number.isFinite(budget) &&
+      budget > 0 &&
+      budget <= MAX_AMOUNT
+    ));
+  } catch (error) {
+    console.error("Could not load monthly budgets:", error);
+    return {};
   }
 }
 
@@ -72,6 +91,19 @@ function saveTransactions() {
   } catch (error) {
     console.error("Could not save expenses:", error);
     showToast("Could not save changes in this browser.");
+  }
+}
+
+function saveBudget(budget) {
+  const updatedBudgets = { ...monthlyBudgets, [activeMonthKey]: budget };
+  try {
+    localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(updatedBudgets));
+    monthlyBudgets = updatedBudgets;
+    return true;
+  } catch (error) {
+    console.error("Could not save the monthly budget:", error);
+    showToast("Could not save your budget in this browser.");
+    return false;
   }
 }
 
@@ -149,8 +181,8 @@ function renderSummary() {
   const now = new Date();
   const day = now.getDate();
   const dailyAverage = day ? spent / day : 0;
-  const remaining = Math.max(0, MONTHLY_BUDGET - spent);
-  const used = Math.min(100, Math.round((spent / MONTHLY_BUDGET) * 100));
+  const remaining = monthlyBudget - spent;
+  const used = monthlyBudget > 0 ? Math.round((spent / monthlyBudget) * 100) : 0;
 
   document.querySelector("#total-spent").textContent = currency(spent);
   const trend = document.querySelector("#spending-trend");
@@ -162,11 +194,18 @@ function renderSummary() {
     trend.textContent = spent > 0 ? "New activity" : "No change";
     trend.classList.remove("increase");
   }
-  document.querySelector("#monthly-budget").textContent = currency(MONTHLY_BUDGET);
+  document.querySelector("#monthly-budget").textContent = monthlyBudget > 0 ? currency(monthlyBudget) : "Not set";
+  document.querySelector("#edit-budget-button").textContent = monthlyBudget > 0 ? "Edit budget" : "Set budget";
   document.querySelector("#average-spend").textContent = currency(dailyAverage);
-  document.querySelector("#budget-progress-fill").style.width = `${used}%`;
-  document.querySelector("#budget-used").textContent = `${used}% used`;
-  document.querySelector("#budget-left").textContent = `${currency(remaining, { noCents: true })} left`;
+  const progress = document.querySelector("#budget-progress");
+  progress.classList.toggle("over-budget", monthlyBudget > 0 && spent > monthlyBudget);
+  document.querySelector("#budget-progress-fill").style.width = `${Math.min(100, used)}%`;
+  document.querySelector("#budget-used").textContent = monthlyBudget > 0 ? `${used}% used` : "No budget set";
+  document.querySelector("#budget-left").textContent = monthlyBudget > 0
+    ? remaining >= 0
+      ? `${currency(remaining, { noCents: true })} left`
+      : `${currency(Math.abs(remaining), { noCents: true })} over budget`
+    : "Set a monthly budget";
   document.querySelector("#category-total").textContent = currency(spent, { noCents: true });
   renderCategories(monthTransactions, spent);
 }
@@ -188,8 +227,8 @@ function renderCategories(monthTransactions, total) {
   });
   if (!segments.length) segments.push("#edf1ed 0deg 360deg");
   document.querySelector("#category-donut").style.background = `conic-gradient(${segments.join(",")})`;
-  document.querySelector("#category-legend").innerHTML = ranked.slice(0, 4).map((item) =>
-    `<div class="category-legend-item" title="${escapeHtml(item.category)}"><i style="--category-color:${item.color}"></i><span>${escapeHtml(item.category)}</span><strong>${Math.round((item.amount / total) * 100)}%</strong></div>`
+  document.querySelector("#category-legend").innerHTML = ranked.map((item) =>
+    `<div class="category-legend-item" title="${escapeHtml(item.category)}"><i style="--category-color:${item.color}"></i><span>${escapeHtml(item.category)}</span><strong>${currency(item.amount, { noCents: true })}<small>${Math.round((item.amount / total) * 100)}%</small></strong></div>`
   ).join("") || `<div class="category-legend-item"><i style="--category-color:#dce8dd"></i><span>No spending yet</span><strong>—</strong></div>`;
 }
 
@@ -211,7 +250,7 @@ function renderChart(monthCount) {
         ? sum + item.amount : sum;
     }, 0)
   );
-  const max = Math.max(MONTHLY_BUDGET, ...monthSums, 1);
+  const max = Math.max(monthlyBudget, ...monthSums, 1);
   const step = max <= 600 ? 100 : max <= 1200 ? 200 : Math.ceil(max / 4 / 100) * 100;
   const ceiling = Math.ceil(max / step) * step;
   const width = Math.max(300, document.querySelector("#spending-chart").clientWidth);
@@ -272,6 +311,37 @@ document.querySelector("#add-expense-button").addEventListener("click", () => {
   dialog.showModal();
   document.querySelector("#expense-name").focus();
 });
+function openBudgetDialog() {
+  const monthLabel = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" })
+    .format(new Date(`${activeMonthKey}-01T12:00:00`));
+  document.querySelector("#budget-month-label").textContent = `${monthLabel.toUpperCase()} BUDGET`;
+  document.querySelector("#budget-amount").value = monthlyBudget > 0 ? String(monthlyBudget) : "";
+  budgetDialog.showModal();
+  document.querySelector("#budget-amount").focus();
+}
+
+document.querySelector("#edit-budget-button").addEventListener("click", openBudgetDialog);
+document.querySelector("#close-budget-dialog-button").addEventListener("click", () => budgetDialog.close());
+document.querySelector("#cancel-budget-dialog-button").addEventListener("click", () => budgetDialog.close());
+budgetDialog.addEventListener("click", (event) => {
+  if (event.target === budgetDialog) budgetDialog.close();
+});
+budgetForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!budgetForm.reportValidity()) return;
+  const budget = Number(new FormData(budgetForm).get("budget"));
+  if (!Number.isFinite(budget) || budget <= 0 || budget > MAX_AMOUNT) {
+    document.querySelector("#budget-amount").setCustomValidity("Enter a budget between ₹0.01 and ₹1,00,00,000.");
+    document.querySelector("#budget-amount").reportValidity();
+    document.querySelector("#budget-amount").setCustomValidity("");
+    return;
+  }
+  if (!saveBudget(budget)) return;
+  monthlyBudget = budget;
+  refreshDashboard();
+  budgetDialog.close();
+  showToast("Monthly budget updated.");
+});
 document.querySelector("#close-dialog-button").addEventListener("click", () => dialog.close());
 document.querySelector("#cancel-dialog-button").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", (event) => {
@@ -282,8 +352,8 @@ form.addEventListener("submit", (event) => {
   if (!form.reportValidity()) return;
   const formData = new FormData(form);
   const amount = Number(formData.get("amount"));
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
-    document.querySelector("#expense-amount").setCustomValidity("Enter an amount between ₹0.01 and ₹10,00,000.");
+  if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
+    document.querySelector("#expense-amount").setCustomValidity("Enter an amount between ₹0.01 and ₹1,00,00,000.");
     document.querySelector("#expense-amount").reportValidity();
     document.querySelector("#expense-amount").setCustomValidity("");
     return;
@@ -343,3 +413,14 @@ document.addEventListener("keydown", (event) => {
 document.querySelector("#today-label").textContent =
   new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date()).toUpperCase();
 refreshDashboard();
+if (monthlyBudget === 0) openBudgetDialog();
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  const monthKey = getMonthKey(new Date());
+  if (monthKey === activeMonthKey) return;
+  activeMonthKey = monthKey;
+  monthlyBudget = monthlyBudgets[activeMonthKey] || 0;
+  refreshDashboard();
+  if (monthlyBudget === 0) openBudgetDialog();
+});
