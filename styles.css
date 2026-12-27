@@ -207,6 +207,8 @@ tr:hover .delete-transaction, .delete-transaction:focus-visible { opacity: 1; }
   .category-legend { max-width: 360px; width: 100%; margin: 0 auto; }
 }
 @media (max-width: 600px) {
+  html { overflow-x: hidden; }
+  body { overflow-x: hidden; }
   .topbar { height: 60px; padding: 0 17px; }
   .topbar-actions { gap: 9px; }
   .search-box { width: 36px; padding: 0 9px; }
