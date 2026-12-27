@@ -52,9 +52,9 @@
             <p>Small steps today make a big difference tomorrow.</p>
             <a href="#budgets">Explore your budget <span aria-hidden="true">↗</span></a>
           </div>
-          <button class="profile-button" type="button" aria-label="Profile for Alex Morgan">
-            <span class="avatar">AM</span>
-            <span class="profile-copy"><strong>Alex Morgan</strong><small>Personal account</small></span>
+          <button class="profile-button" id="profile-button" type="button" aria-label="Edit your profile and currency">
+            <span class="avatar" id="profile-initials" aria-hidden="true">SW</span>
+            <span class="profile-copy"><strong id="profile-display-name">Set up profile</strong><small id="profile-display-currency">Indian Rupee (INR)</small></span>
             <span class="profile-more" aria-hidden="true">···</span>
           </button>
         </div>
@@ -80,7 +80,7 @@
           <section class="welcome-row">
             <div>
               <p class="eyebrow" id="today-label">YOUR FINANCIAL SNAPSHOT</p>
-              <h1>Good morning, Alex <span class="wave" aria-hidden="true">✳</span></h1>
+              <h1 id="greeting-heading">Good morning <span class="wave" aria-hidden="true">✳</span></h1>
               <p class="welcome-subtitle">Here’s what’s happening with your money.</p>
             </div>
             <button class="primary-button" id="add-expense-button" type="button">
@@ -213,7 +213,7 @@
         <div class="form-row">
           <label class="form-field">
             <span>Amount</span>
-            <div class="amount-input"><span>₹</span><input id="expense-amount" name="amount" type="number" min="0.01" max="10000000" step="0.01" placeholder="0.00" required /></div>
+            <div class="amount-input"><span class="currency-prefix">₹</span><input id="expense-amount" name="amount" type="number" min="0.01" max="10000000" step="0.01" placeholder="0.00" required /></div>
           </label>
           <label class="form-field">
             <span>Date</span>
@@ -247,11 +247,43 @@
         <p class="dialog-description">We’ll compare this amount with your expenses for the current month.</p>
         <label class="form-field">
           <span>Monthly budget</span>
-          <div class="amount-input"><span>₹</span><input id="budget-amount" name="budget" type="number" min="0.01" max="10000000" step="0.01" placeholder="e.g. 25000" required /></div>
+          <div class="amount-input"><span class="currency-prefix">₹</span><input id="budget-amount" name="budget" type="number" min="0.01" max="10000000" step="0.01" placeholder="e.g. 25000" required /></div>
         </label>
         <div class="dialog-actions">
           <button class="secondary-button" id="cancel-budget-dialog-button" type="button">Cancel</button>
           <button class="primary-button" type="submit">Save budget</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="expense-dialog preferences-dialog" id="preferences-dialog" aria-labelledby="preferences-dialog-title">
+      <form id="preferences-form">
+        <div class="dialog-heading">
+          <div><p class="eyebrow">YOUR PROFILE</p><h2 id="preferences-dialog-title">Welcome to Spendwise</h2></div>
+          <button class="dialog-close" id="close-preferences-dialog-button" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <p class="dialog-description">Choose a name for your greeting and the currency you use to track expenses.</p>
+        <label class="form-field">
+          <span>Your name</span>
+          <input id="profile-name-input" name="name" placeholder="e.g. Sam" maxlength="40" autocomplete="name" required />
+        </label>
+        <label class="form-field">
+          <span>Currency</span>
+          <select id="profile-currency-input" name="currency" required>
+            <option value="INR">Indian Rupee (INR)</option>
+            <option value="USD">US Dollar (USD)</option>
+            <option value="EUR">Euro (EUR)</option>
+            <option value="GBP">Pound Sterling (GBP)</option>
+            <option value="CAD">Canadian Dollar (CAD)</option>
+            <option value="AUD">Australian Dollar (AUD)</option>
+            <option value="SGD">Singapore Dollar (SGD)</option>
+            <option value="AED">UAE Dirham (AED)</option>
+            <option value="JPY">Japanese Yen (JPY)</option>
+          </select>
+        </label>
+        <p class="dialog-description preference-note">Changing currency changes how amounts display; it does not convert existing amounts.</p>
+        <div class="dialog-actions">
+          <button class="secondary-button" id="skip-preferences-button" type="button">Skip for now</button>
+          <button class="primary-button" id="save-preferences-button" type="submit">Get started</button>
         </div>
       </form>
     </dialog>

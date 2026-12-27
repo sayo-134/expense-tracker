@@ -1,6 +1,18 @@
 const STORAGE_KEY = "spendwise-transactions-v1";
 const BUDGET_STORAGE_KEY = "spendwise-monthly-budget-v1";
+const PREFERENCES_STORAGE_KEY = "spendwise-profile-v1";
 const MAX_AMOUNT = 10000000;
+const supportedCurrencies = {
+  INR: { label: "Indian Rupee (INR)", locale: "en-IN" },
+  USD: { label: "US Dollar (USD)", locale: "en-US" },
+  EUR: { label: "Euro (EUR)", locale: "en-IE" },
+  GBP: { label: "Pound Sterling (GBP)", locale: "en-GB" },
+  CAD: { label: "Canadian Dollar (CAD)", locale: "en-CA" },
+  AUD: { label: "Australian Dollar (AUD)", locale: "en-AU" },
+  SGD: { label: "Singapore Dollar (SGD)", locale: "en-SG" },
+  AED: { label: "UAE Dirham (AED)", locale: "en-AE" },
+  JPY: { label: "Japanese Yen (JPY)", locale: "ja-JP" },
+};
 
 const categories = {
   "Food & dining": { color: "#5d9b70", icon: "☕", bg: "#eaf4ec", text: "#538965" },
@@ -19,9 +31,12 @@ const dialog = document.querySelector("#expense-dialog");
 const form = document.querySelector("#expense-form");
 const budgetDialog = document.querySelector("#budget-dialog");
 const budgetForm = document.querySelector("#budget-form");
+const preferencesDialog = document.querySelector("#preferences-dialog");
+const preferencesForm = document.querySelector("#preferences-form");
 const toast = document.querySelector("#toast");
 let transactions = loadTransactions();
 let monthlyBudgets = loadBudgets();
+let preferences = loadPreferences() || { name: "", currency: "INR" };
 let activeMonthKey = currentMonthKey;
 let monthlyBudget = monthlyBudgets[activeMonthKey] || 0;
 let showAllTransactions = false;
@@ -85,6 +100,38 @@ function loadBudgets() {
   }
 }
 
+function loadPreferences() {
+  try {
+    const saved = localStorage.getItem(PREFERENCES_STORAGE_KEY);
+    if (saved === null) return null;
+    const parsed = JSON.parse(saved);
+    if (
+      !parsed ||
+      typeof parsed.name !== "string" ||
+      !parsed.name.trim() ||
+      parsed.name.length > 40 ||
+      !Object.hasOwn(supportedCurrencies, parsed.currency)
+    ) {
+      throw new Error("Stored profile preferences are invalid");
+    }
+    return { name: parsed.name.trim(), currency: parsed.currency };
+  } catch (error) {
+    console.error("Could not load profile preferences:", error);
+    return null;
+  }
+}
+
+function savePreferences(value) {
+  try {
+    localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    console.error("Could not save profile preferences:", error);
+    showToast("Could not save your preferences in this browser.");
+    return false;
+  }
+}
+
 function saveTransactions() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
@@ -108,11 +155,26 @@ function saveBudget(budget) {
 }
 
 function currency(amount, options = {}) {
-  return new Intl.NumberFormat("en-IN", {
+  const locale = supportedCurrencies[preferences.currency].locale;
+  const fractionDigits = new Intl.NumberFormat(locale, {
     style: "currency",
-    currency: "INR",
-    maximumFractionDigits: options.noCents ? 0 : 2,
-    minimumFractionDigits: options.noCents ? 0 : 2,
+    currency: preferences.currency,
+  }).resolvedOptions().maximumFractionDigits;
+  const digits = options.noCents ? 0 : fractionDigits;
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: preferences.currency,
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  }).format(amount);
+}
+
+function compactCurrency(amount) {
+  return new Intl.NumberFormat(supportedCurrencies[preferences.currency].locale, {
+    style: "currency",
+    currency: preferences.currency,
+    notation: "compact",
+    maximumFractionDigits: 1,
   }).format(amount);
 }
 
@@ -263,7 +325,7 @@ function renderChart(monthCount) {
   const grid = [];
   for (let value = 0; value <= ceiling; value += step) {
     const y = bottom - (value / ceiling) * plotHeight;
-    grid.push(`<line class="chart-gridline" x1="${left}" y1="${y}" x2="${right}" y2="${y}"/><text class="chart-y-label" x="0" y="${y + 3}">${value ? `₹${value >= 1000 ? `${(value / 1000).toFixed(value % 1000 ? 1 : 0)}k` : value}` : "₹0"}</text>`);
+    grid.push(`<line class="chart-gridline" x1="${left}" y1="${y}" x2="${right}" y2="${y}"/><text class="chart-y-label" x="0" y="${y + 3}">${compactCurrency(value)}</text>`);
   }
 
   const slot = (right - left) / months.length;
@@ -320,6 +382,70 @@ function openBudgetDialog() {
   document.querySelector("#budget-amount").focus();
 }
 
+function updateProfileDisplay() {
+  const name = preferences.name.trim();
+  const initials = name
+    ? name.split(/\s+/).slice(0, 2).map((part) => part[0].toUpperCase()).join("")
+    : "SW";
+  document.querySelector("#profile-initials").textContent = initials;
+  document.querySelector("#profile-display-name").textContent = name || "Set up profile";
+  document.querySelector("#profile-display-currency").textContent =
+    supportedCurrencies[preferences.currency].label;
+  document.querySelector("#profile-button").setAttribute(
+    "aria-label",
+    name ? `Edit profile for ${name}` : "Set up your profile"
+  );
+}
+
+function updateCurrencyPrefixes() {
+  const parts = new Intl.NumberFormat(supportedCurrencies[preferences.currency].locale, {
+    style: "currency",
+    currency: preferences.currency,
+  }).formatToParts(0);
+  const symbol = parts.find((part) => part.type === "currency").value;
+  document.querySelectorAll(".currency-prefix").forEach((element) => {
+    element.textContent = symbol;
+  });
+}
+
+function openPreferencesDialog() {
+  const firstRun = !preferences.name;
+  document.querySelector("#preferences-dialog-title").textContent =
+    firstRun ? "Welcome to Spendwise" : "Profile & currency";
+  document.querySelector("#profile-name-input").value = preferences.name;
+  document.querySelector("#profile-currency-input").value = preferences.currency;
+  document.querySelector("#skip-preferences-button").hidden = !firstRun;
+  document.querySelector("#save-preferences-button").textContent =
+    firstRun ? "Get started" : "Save preferences";
+  preferencesDialog.showModal();
+  document.querySelector("#profile-name-input").focus();
+}
+
+document.querySelector("#profile-button").addEventListener("click", openPreferencesDialog);
+document.querySelector("#close-preferences-dialog-button").addEventListener("click", () => preferencesDialog.close());
+document.querySelector("#skip-preferences-button").addEventListener("click", () => preferencesDialog.close());
+preferencesDialog.addEventListener("click", (event) => {
+  if (event.target === preferencesDialog) preferencesDialog.close();
+});
+preferencesForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!preferencesForm.reportValidity()) return;
+  const formData = new FormData(preferencesForm);
+  const name = String(formData.get("name")).trim();
+  const currencyCode = String(formData.get("currency"));
+  if (!name || name.length > 40 || !Object.hasOwn(supportedCurrencies, currencyCode)) return;
+  const updatedPreferences = { name, currency: currencyCode };
+  if (!savePreferences(updatedPreferences)) return;
+  preferences = updatedPreferences;
+  updateProfileDisplay();
+  updateCurrencyPrefixes();
+  refreshDashboard();
+  updateGreeting();
+  preferencesDialog.close();
+  if (monthlyBudget === 0) openBudgetDialog();
+  else showToast("Preferences saved.");
+});
+
 document.querySelector("#edit-budget-button").addEventListener("click", openBudgetDialog);
 document.querySelector("#close-budget-dialog-button").addEventListener("click", () => budgetDialog.close());
 document.querySelector("#cancel-budget-dialog-button").addEventListener("click", () => budgetDialog.close());
@@ -331,7 +457,9 @@ budgetForm.addEventListener("submit", (event) => {
   if (!budgetForm.reportValidity()) return;
   const budget = Number(new FormData(budgetForm).get("budget"));
   if (!Number.isFinite(budget) || budget <= 0 || budget > MAX_AMOUNT) {
-    document.querySelector("#budget-amount").setCustomValidity("Enter a budget between ₹0.01 and ₹1,00,00,000.");
+    document.querySelector("#budget-amount").setCustomValidity(
+      `Enter a budget between ${currency(0.01)} and ${currency(MAX_AMOUNT, { noCents: true })}.`
+    );
     document.querySelector("#budget-amount").reportValidity();
     document.querySelector("#budget-amount").setCustomValidity("");
     return;
@@ -353,7 +481,9 @@ form.addEventListener("submit", (event) => {
   const formData = new FormData(form);
   const amount = Number(formData.get("amount"));
   if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
-    document.querySelector("#expense-amount").setCustomValidity("Enter an amount between ₹0.01 and ₹1,00,00,000.");
+    document.querySelector("#expense-amount").setCustomValidity(
+      `Enter an amount between ${currency(0.01)} and ${currency(MAX_AMOUNT, { noCents: true })}.`
+    );
     document.querySelector("#expense-amount").reportValidity();
     document.querySelector("#expense-amount").setCustomValidity("");
     return;
@@ -400,9 +530,6 @@ document.querySelector("#category-period").addEventListener("click", () => {
 document.querySelector(".notification-button").addEventListener("click", () => {
   showToast("You’re all caught up.");
 });
-document.querySelector(".profile-button").addEventListener("click", () => {
-  showToast("Personal account");
-});
 document.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
@@ -410,10 +537,22 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+function updateGreeting() {
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const name = preferences.name ? `, ${preferences.name}` : "";
+  document.querySelector("#greeting-heading").firstChild.textContent = `${greeting}${name} `;
+}
+
+updateGreeting();
+window.setInterval(updateGreeting, 60_000);
+updateProfileDisplay();
+updateCurrencyPrefixes();
 document.querySelector("#today-label").textContent =
   new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date()).toUpperCase();
 refreshDashboard();
-if (monthlyBudget === 0) openBudgetDialog();
+if (!preferences.name) openPreferencesDialog();
+else if (monthlyBudget === 0) openBudgetDialog();
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
@@ -422,5 +561,5 @@ document.addEventListener("visibilitychange", () => {
   activeMonthKey = monthKey;
   monthlyBudget = monthlyBudgets[activeMonthKey] || 0;
   refreshDashboard();
-  if (monthlyBudget === 0) openBudgetDialog();
+  if (preferences.name && monthlyBudget === 0) openBudgetDialog();
 });

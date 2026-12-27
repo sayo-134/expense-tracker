@@ -19,7 +19,7 @@ Then visit <http://localhost:8000>.
 - See remaining or over-budget amounts and category totals for the current month
 - Spending charts and category breakdown
 - Add, search, filter, and delete transactions
+- Choose a name and display currency on first use, then edit them from the profile button
 - Browser-local persistence with `localStorage`
-- Indian Rupee formatting (`INR`)
 
-The dashboard starts empty so it reflects the expenses you enter. Your transactions and budget stay in the current browser and are not uploaded to a server.
+The dashboard starts empty so it reflects the expenses you enter. INR is the default currency. Changing currency updates formatting but does not convert existing amounts. Your profile, transactions, and budgets stay in the current browser and are not uploaded to a server.
